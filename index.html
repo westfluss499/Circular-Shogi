@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>円形将棋</title>
+<meta name="claude:search" content="円形の盤で遊ぶ将棋の変種ゲーム。7本の環と区画からなるドーナツ型の盤は一周つながっていて、王を中心にひし形に組んだ陣の駒が前後それぞれを向き、両回りから攻め合う。背中合わせの版もある。駒を打つときは向きを選べ、盤の中央も1マスとして全方向につながる。手数を決めて駒を多く取った方が勝つモードと、研究した定跡で指す最強CPU「将軍」もある。二人対戦かコンピュータ対戦で遊べ、持ち駒・成り・二歩・打ち歩詰めなど本将棋のルールも入っている。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top"><h1 id="title">円形将棋</h1><p id="sub">ひし形の陣で前後両方に構える、一周つながった将棋</p><div class="topbtns"><button class="btn" id="rulebtn">📖 ルールブック</button><button class="btn" id="kifubtn">📜 棋譜</button></div></header>
+<main class="game">
+  <div class="boardwrap" id="bw">
+    <svg id="board" viewBox="-462 -462 924 924" role="img" aria-label="円形将棋の盤"></svg>
+    <div class="dlg" id="dlg"><div><p id="dq"></p><div class="row"><button class="btn main" id="yes"></button><button class="btn" id="no"></button></div></div></div>
+    <div class="dlg" id="notice"><div><p id="nq"></p><div class="row"><button class="btn main" id="nok">OK</button></div></div></div>
+  </div>
+  <aside class="side">
+    <div class="panel wide"><div class="status" id="status"></div></div>
+    <div class="panel"><h2><span>後手 <small class="kc" id="k1"></small></span><span class="tag" style="background:var(--aka)">☖ 朱</span></h2><div class="hand" id="h1"></div></div>
+    <div class="panel"><h2><span>先手 <small class="kc" id="k0"></small></span><span class="tag" style="background:var(--ai)">☗ 藍</span></h2><div class="hand" id="h0"></div></div>
+    <div class="panel wide">
+      <div class="ctrl">
+        <label>盤<select id="variant"><option value="hishigata">ひし形</option><option value="senaka">背中合わせ</option></select></label>
+        <label>対戦<select id="mode"><option value="cpu1">あなた先手 vs CPU</option><option value="cpu0">CPU vs あなた後手</option><option value="pvp">二人で対戦</option></select></label>
+        <label>CPUの強さ<select id="lv"><option value="1">弱い</option><option value="2" selected>普通</option><option value="3">強い</option><option value="4">将軍</option></select></label>
+        <label>勝ち方<select id="lim"><option value="0">詰みのみ</option><option value="60">60手で勝負</option><option value="100">100手で勝負</option><option value="150">150手で勝負</option></select></label>
+        <button class="btn" id="flip" style="align-self:end">盤を180°回す</button>
+        <button class="btn main" id="newg">新しい対局</button>
+        <button class="btn" id="undo">待った</button>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<div class="modal" id="kifu" role="dialog" aria-modal="true" aria-label="棋譜">
+<div class="mbox">
+<div class="mhead"><h2>棋譜</h2><button class="btn" id="kifuclose">閉じる</button></div>
+<div class="log" id="log"></div>
+</div>
+</div>
+
+<div class="modal" id="rulebook" role="dialog" aria-modal="true" aria-label="ルールブック">
+<div class="mbox">
+<div class="mhead"><h2>ルールブック</h2><button class="btn" id="rulesclose">閉じる</button></div>
+<section class="rules" data-variant="hishigata">
+  <h2>ルール（ひし形）</h2>
+  <div><h3>盤</h3><p>7本の環（内側が1）と24の区画でできた円形の盤です。区画の方向は一周つながっていて、端がありません。両軍の王は真向かい（区画1と13）に置き、間の空き地は時計回りにも反時計回りにも5区画ずつあります。</p></div>
+  <div><h3>中央</h3><p>盤の真ん中の穴も1マスです。内側の環（環1）の全24マスと、まっすぐ内向きの一歩でつながっています。金・王・成駒・馬・龍など、横に動ける駒だけが出入りでき、中央からは24方向どこへでも出られます。飛と龍は中央を突き抜けて、反対側まで一直線に走れます。中央に打てるのは金と飛だけです。</p></div>
+  <div><h3>駒取り勝負</h3><p>「勝ち方」で60・100・150手を選ぶと、両者合わせてその手数に達した時点で、相手の駒を多く取った方が勝ちになります。同数なら引き分けです。途中で詰ませればその場で勝ちです。打った駒をまた取られても、取った数は減りません。</p></div>
+  <div><h3>CPU「将軍」</h3><p>いちばん強いCPUです。先手なら初手で飛を中央へ、後手なら中央の飛に対して飛を外周の環7へ逃がす研究どおりの定跡で指します。王の縦筋（同じ区画の列）が龍や飛に通っていないか、大駒が中央や外周の通り道にいるかを重く見ます。1手に2〜3秒ほど考えます。</p></div>
+  <div><h3>相手の利きを見る</h3><p>相手の駒をタップすると、その駒が動ける範囲が赤く表示されます。自分の手番でない間は、どの駒でも確認できます。</p></div>
+  <div><h3>駒の向き</h3><p>駒は1枚ずつ自分の向きを持ち、五角形の尖った先が「前」です。初期配置では、王より時計回り側の駒が時計回りを、反時計回り側の駒が反時計回りを向きます。飛・角・王（玉）は前後どちらにも同じように動けるので向きがなく、盤の中心を向けて描いています。隣の環へ動くのが「横」です。中央に置いた駒は、下に ↻ か ↺ で向きを表示します。</p></div>
+  <div><h3>初期配置（先手）</h3><p>王の時計回り側を ▶、反時計回り側を ◀ で示しています。</p>
+<pre>     ◀後ろ          前▶
+環2         歩  ・  歩
+環3     歩  香  飛  桂  歩
+環4  歩  銀  金  王  金  銀  歩
+環5     歩  桂  角  香  歩
+環6         歩  ・  歩</pre></div>
+  <div><h3>打つときに向きを選ぶ</h3><p>取った駒を打つとき、時計回りと反時計回りのどちらを向けるかを選べます。盤上の駒の向きは変わらず、成っても同じ向きのままです。</p></div>
+  <div><h3>成り</h3><p>相手の初期陣地（相手の王から±3区画、色の付いた範囲）に入る・出る・中で動くときに成れます。前から入っても背後から入っても成れます。強制的に成る場面はありません。</p></div>
+  <div><h3>反則と勝ち負け</h3><p>同じ環に、自分の同じ向きの歩を2枚置く二歩は反則です。向きが逆の歩なら同じ環に並べられます。打ち歩詰めも反則です。相手の王を詰ませたら勝ちです。棋譜は「環-区画 駒」で書き、打った駒には向きを ↻（時計回り）または ↺（反時計回り）で添えます。</p></div>
+</section>
+
+<section class="rules" data-variant="senaka" hidden>
+  <h2>ルール（背中合わせ）</h2>
+  <div><h3>盤と陣形</h3><p>7本の環（内側が1）と18の区画でできた円形の盤です。区画の方向は一周つながっています。両軍は盤の下で背中合わせに並び、間には1区画の隙間しかありません。前に進むと盤の左右を回り込み、上で正面からぶつかります。</p></div>
+  <div><h3>駒の向き</h3><p>初期配置では、先手（藍）の駒はすべて時計回り、後手（朱）の駒はすべて反時計回りを向きます。五角形の尖った先が「前」です。飛・角・王（玉）は前後どちらにも同じように動けるので向きは動きに関係しませんが、見た目は自軍の向きに揃えています。隣の環へ動くのが「横」です。</p></div>
+  <div><h3>初期配置（先手）</h3><p>後手は区画18を挟んで鏡写しに並びます。</p>
+<pre>区画 3  歩 歩 歩 歩 歩 歩 歩   ← 前（時計回り）
+区画 2  桂 角 ・ ・ ・ 飛 桂
+区画 1  香 銀 金 王 金 銀 香   ← 背中（区画18を挟んで後手）
+       環1 2  3  4  5  6  7</pre></div>
+  <div><h3>背中の攻防</h3><p>敵の王はすぐ背後にいますが、自分の駒のほとんどは前を向いています。背後へ動けるのは金・銀・王など一部の駒だけです。後ろ向きの攻め手を作るには、取った駒を後ろ向きに打つのが近道です。</p></div>
+  <div><h3>中央</h3><p>盤の真ん中の穴も1マスです。内側の環（環1）の全マスと、まっすぐ内向きの一歩でつながっています。金・王・成駒・馬・龍など横に動ける駒だけが出入りでき、中央からは全方向へ出られます。飛と龍は中央を突き抜けて反対側まで走れます。中央に打てるのは金と飛だけです。</p></div>
+  <div><h3>打つ向き・成り</h3><p>取った駒を打つときは、時計回りと反時計回りのどちら向きにするかを選べます。成れるのは、相手の初期陣地（色の付いた3区画）に入る・出る・中で動くときです。強制的に成る場面はありません。</p></div>
+  <div><h3>反則と勝ち負け</h3><p>同じ環に自分の同じ向きの歩を2枚置く二歩と、打ち歩詰めは反則です。相手の王を詰ませたら勝ちです。「勝ち方」で手数を選ぶと、その手数に達した時点で駒を多く取った方が勝ちになります。</p></div>
+  <div><h3>相手の利きを見る</h3><p>相手の駒をタップすると、その駒が動ける範囲が赤く表示されます。自分の手番でない間は、どの駒でも確認できます。</p></div>
+</section>
+</div>
+</div>
+
+<script src="js/engine.js"></script>
+<script src="js/variants.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

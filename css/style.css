@@ -1,0 +1,70 @@
+/* 円形将棋（ひし形・背中合わせ 共通）の画面のスタイル */
+/* VOICE: 静かな対局室。盤が主役、余計な装飾なし
+   IDEA: 榧(かや)の盤を丸く削り出した、一周つながる将棋盤
+   PICTURE: 木目のドーナツ盤そのもの。中央の穴に手番表示
+   COLOUR and TYPE: 墨の地に榧の黄土、先手は藍・後手は朱。駒はしっぽり明朝、UIは禅角ゴシック
+   LAYOUT: 盤を最大に、右(狭い画面では下)に持ち駒・操作・棋譜 */
+:root{color-scheme:light dark;--bg:light-dark(#efe9df,#15130f);--ink:light-dark(#1d1915,#efe7d8);--mute:light-dark(#6b6155,#a89c88);--card:light-dark(#fbf8f2,#201c16);--line:light-dark(#d8cdbb,#3a3226);--ai:#1f4e9a;--aka:#b0301f;--wood:#e2b66a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Shippori Mincho B1",serif;font-weight:800;line-height:1.05;margin:0}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--ai);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.top{padding:20px max(4vw,16px) 0;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;max-width:1240px;margin:0 auto}
+.top h1{font-size:clamp(30px,4vw,44px)}
+.top p{margin:0;color:var(--mute)}
+.game{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;padding:16px max(4vw,16px) 28px;max-width:1240px;margin:0 auto;align-items:start}
+.boardwrap{position:relative;width:100%;max-width:min(820px,calc(100vh - 110px));aspect-ratio:1;margin:0 auto}
+.boardwrap svg{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation;user-select:none}
+.cell{cursor:pointer}
+.pc text{font-family:"Shippori Mincho B1",serif;font-weight:800;pointer-events:none}
+.side{display:grid;gap:14px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.panel h2{font-size:20px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+.status{font-size:17px;font-weight:700}
+.status.mate{color:var(--aka)}
+.hand{display:flex;flex-wrap:wrap;gap:6px;min-height:46px}
+.hp{min-width:52px;height:46px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);cursor:pointer;font-family:"Shippori Mincho B1",serif;font-weight:800;font-size:20px;padding:0 8px}
+.hp small{font-family:"Zen Kaku Gothic New";font-size:13px;font-weight:700;margin-left:2px}
+.hp.sel{background:#f6d77a;color:#1d1915;border-color:#9a7a1c}
+.kc{font:700 13px 'Zen Kaku Gothic New',sans-serif;color:var(--mute);margin-left:6px}
+.hand .empty{color:var(--mute);font-size:14px;align-self:center}
+.tag{font-size:13px;font-family:"Zen Kaku Gothic New";font-weight:700;padding:2px 8px;border-radius:99px;color:#fff}
+.ctrl{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ctrl label{font-size:13px;color:var(--mute);display:grid;gap:4px}
+.ctrl select,.btn{height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
+.btn{cursor:pointer;font-weight:700}
+.btn.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.log{max-height:180px;overflow:auto;font-size:15px;display:flex;flex-wrap:wrap;gap:4px 12px;font-feature-settings:"tnum"}
+.log span{white-space:nowrap}
+.dlg{position:absolute;inset:0;display:none;place-items:center;background:rgba(20,16,10,.35)}
+.dlg.on{display:grid}
+.dlg div{background:var(--card);border-radius:14px;padding:18px;display:grid;gap:10px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.dlg div p{margin:0;font-weight:700}
+.dlg .row{display:flex;gap:10px}
+.dlg .btn{min-width:110px}
+@media(max-width:900px){.game{grid-template-columns:minmax(0,1fr)}.side{grid-template-columns:1fr 1fr}.side .wide{grid-column:1/-1}}
+@media(max-width:600px){.side{grid-template-columns:minmax(0,1fr)}}
+.rules{max-width:1240px;margin:0 auto;padding:8px max(4vw,16px) 48px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px 36px}
+.rules h2{font-size:26px;grid-column:1/-1}
+.rules h3{margin:0 0 4px;font-size:17px}
+.rules p{margin:0;max-width:62ch}
+.rules pre{margin:6px 0 0;font:15px/1.5 "Zen Kaku Gothic New",monospace;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}
+.rules[hidden]{display:none}
+/* ルールブック（モーダル）。ステータスの上のボタンから開く */
+.modal{position:fixed;inset:0;display:none;place-items:start center;background:rgba(20,16,10,.5);overflow:auto;z-index:50;padding:24px 12px}
+.modal.on{display:grid}
+.mbox{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:1000px;width:100%;padding:18px 22px 24px;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.mhead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.mhead h2{font-size:26px}
+.mhead .btn{min-width:110px}
+.mbox .rules{display:block;max-width:none;padding:0;margin:0}
+.mbox .rules[hidden]{display:none}
+.mbox .rules > div{margin-bottom:14px}
+/* 画面最上部のボタン（ルールブック・棋譜） */
+.topbtns{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+.topbtns .btn{height:40px;min-width:0;padding:0 14px}
+/* 棋譜（モーダル内） */
+.modal .log{max-height:65vh;font-size:17px;gap:6px 18px}

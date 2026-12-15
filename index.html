@@ -10,7 +10,10 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<header class="top"><h1 id="title">円形将棋</h1><p id="sub">ひし形の陣で前後両方に構える、一周つながった将棋</p><div class="topbtns"><button class="btn" id="rulebtn">📖 ルールブック</button><button class="btn" id="kifubtn">📜 棋譜</button></div></header>
+<header class="top"><h1 id="title">円形将棋</h1><p id="sub">ひし形の陣で前後両方に構える、一周つながった将棋</p><div class="topbtns">
+<button class="btn" id="rulebtn">📖 ルールブック</button>
+<button class="btn" id="kifubtn">📜 棋譜</button>
+</div></header>
 <main class="game">
   <div class="boardwrap" id="bw">
     <svg id="board" viewBox="-462 -462 924 924" role="img" aria-label="円形将棋の盤"></svg>
@@ -22,18 +25,28 @@
     <div class="panel"><h2><span>後手 <small class="kc" id="k1"></small></span><span class="tag" style="background:var(--aka)">☖ 朱</span></h2><div class="hand" id="h1"></div></div>
     <div class="panel"><h2><span>先手 <small class="kc" id="k0"></small></span><span class="tag" style="background:var(--ai)">☗ 藍</span></h2><div class="hand" id="h0"></div></div>
     <div class="panel wide">
+      <button class="setsum" id="setbtn" title="対局の設定を開く"><span class="setgo">⚙ 設定</span><span id="sumtxt"></span></button>
       <div class="ctrl">
-        <label>盤<select id="variant"><option value="hishigata">ひし形</option><option value="senaka">背中合わせ</option></select></label>
-        <label>対戦<select id="mode"><option value="cpu1">あなた先手 vs CPU</option><option value="cpu0">CPU vs あなた後手</option><option value="pvp">二人で対戦</option></select></label>
-        <label>CPUの強さ<select id="lv"><option value="1">弱い</option><option value="2" selected>普通</option><option value="3">強い</option><option value="4">将軍</option></select></label>
-        <label>勝ち方<select id="lim"><option value="0">詰みのみ</option><option value="60">60手で勝負</option><option value="100">100手で勝負</option><option value="150">150手で勝負</option></select></label>
-        <button class="btn" id="flip" style="align-self:end">盤を180°回す</button>
-        <button class="btn main" id="newg">新しい対局</button>
+        <button class="btn main full" id="newg">新しい対局</button>
         <button class="btn" id="undo">待った</button>
+        <button class="btn" id="flip">盤を180°回す</button>
       </div>
     </div>
   </aside>
 </main>
+
+<div class="modal" id="settings" role="dialog" aria-modal="true" aria-label="設定">
+<div class="mbox narrow">
+<div class="mhead"><h2>設定</h2><button class="btn" id="setclose">閉じる</button></div>
+<div class="setgrid">
+  <label>盤<select id="variant"><option value="hishigata">ひし形</option><option value="senaka">背中合わせ</option></select></label>
+  <label>対戦<select id="mode"><option value="cpu1">あなた先手 vs CPU</option><option value="cpu0">CPU vs あなた後手</option><option value="pvp">二人で対戦</option></select></label>
+  <label>CPUの強さ<select id="lv"><option value="1">弱い</option><option value="2" selected>普通</option><option value="3">強い</option><option value="4">将軍</option></select></label>
+  <label>勝ち方<select id="lim"><option value="0">詰みのみ</option><option value="60">60手で勝負</option><option value="100">100手で勝負</option><option value="150">150手で勝負</option></select></label>
+</div>
+<p class="sethint">「盤」と「対戦」を変えると、いまの対局はリセットされます。CPUの強さと勝ち方は対局中でも変えられます。</p>
+</div>
+</div>
 
 <div class="modal" id="kifu" role="dialog" aria-modal="true" aria-label="棋譜">
 <div class="mbox">

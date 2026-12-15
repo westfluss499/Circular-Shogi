@@ -115,7 +115,16 @@ function draw() {
   else if (!running) sEl.textContent = '「対局開始」を押すと始まります';
   else sEl.textContent = `${G.log.length + 1}手目${L ? `（残り${L - G.log.length}手）` : ''}　${who(st.turn)}の番${ck >= 0 ? '　— 王手！' : ''}${busy ? '　CPU考え中…' : ''}`;
   $('newg').textContent = running ? '新しい対局' : '対局開始';
+  summary();
   $('log').innerHTML = G.log.map((t, k) => `<span>${k + 1}. ${t}</span>`).join(''); $('log').scrollTop = 1e5;
+}
+// 操作パネルに、いまの設定を1行で出す（二人対戦では CPU の強さは使わないので選べなくする）
+function summary() {
+  const txt = id => $(id).selectedOptions[0].textContent, pvp = $('mode').value === 'pvp';
+  $('lv').disabled = pvp;
+  // 項目の途中で折り返さないよう、1項目ずつ span に入れる
+  $('sumtxt').replaceChildren(...[txt('variant'), txt('mode') + (pvp ? '' : `（${txt('lv')}）`), txt('lim')]
+    .map(t => Object.assign(document.createElement('span'), { textContent: t })));
 }
 // 王手・詰みをポップアップで知らせる
 const whoName = w => w === 0 ? '☗ 先手' : '☖ 後手';
@@ -164,18 +173,18 @@ const close = () => { $('dlg').classList.remove('on') };
 $('yes').onclick = () => { const m = pend && pend[0][1]; pend = null; close(); if (m) play(m) };
 $('no').onclick = () => { const m = pend && pend[1][1]; pend = null; close(); if (m) play(m) };
 $('nok').onclick = () => { $('notice').classList.remove('on') };
-// ルールブック（モーダル）
-$('rulebtn').onclick = () => { $('rulebook').classList.add('on') };
-$('rulesclose').onclick = () => { $('rulebook').classList.remove('on') };
-// 棋譜（モーダル）
-$('kifubtn').onclick = () => { $('kifu').classList.add('on') };
-$('kifuclose').onclick = () => { $('kifu').classList.remove('on') };
-$('kifu').addEventListener('click', e => { if (e.target === $('kifu')) $('kifu').classList.remove('on') });
-$('rulebook').addEventListener('click', e => { if (e.target === $('rulebook')) $('rulebook').classList.remove('on') });
+// モーダル（ルールブック・棋譜・設定）：[開くボタン, モーダル, 閉じるボタン]。外側を押しても閉じる
+const MODALS = [['rulebtn', 'rulebook', 'rulesclose'], ['kifubtn', 'kifu', 'kifuclose'], ['setbtn', 'settings', 'setclose']];
+for (const [ob, id, cb] of MODALS) {
+  $(ob).onclick = () => { $(id).classList.add('on'); $(cb).focus() };
+  $(cb).onclick = () => { $(id).classList.remove('on'); $(ob).focus() };
+  $(id).addEventListener('click', e => { if (e.target === $(id)) $(cb).click() });
+}
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     pend = null; close(); sel = null; peek = null;
-    $('rulebook').classList.remove('on'); $('kifu').classList.remove('on'); $('notice').classList.remove('on'); draw();
+    for (const [, id] of MODALS) $(id).classList.remove('on');
+    $('notice').classList.remove('on'); draw();
   }
 });
 $('newg').onclick = () => { if (!busy) newGame() };
@@ -185,7 +194,8 @@ $('undo').onclick = () => {
   while (!human(G.st.turn) && G.hist.length) { G.st = G.hist.pop(); G.log.pop() }
   G.last = null; sel = null; peek = null; refresh()
 };
-$('lim').onchange = () => { if (!busy) refresh() };
+$('lim').onchange = () => { if (!busy) refresh(); else summary() };
+$('lv').onchange = summary;
 $('flip').onclick = () => { rot = rot ? 0 : 180; draw() };
 $('mode').onchange = () => {
   // CPU が考えている最中は切り替えない

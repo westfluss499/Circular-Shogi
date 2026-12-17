@@ -118,6 +118,13 @@ function legal(st, noUchi) {
 
 // ---- CPU ----
 let nodes = 0, LIMIT = 0, KW = 0, SH = 0, DEPTH = 0, DL = Infinity, TB = 2500; const ABORT = {};
+// 将軍の評価の重み（研究「将軍どうし210局」で見直した値）
+//  CASTLE: 王が囲いのマス（V.castle）にいる。一段上がりの囲いが勝ち負けを分けていた
+//  RING7 : 飛・龍が外周（環7）にいる。外周にいた側の勝率 61%
+//  CENTER: 飛・龍が中央にいる。中央は勝ち負けと関係なかった（49%）ので軽くした（旧 0.35）
+//  PLAN  : 囲いの手順（V.plan）を、読みの最善からこの点数差までなら優先して指す
+const SW = { CASTLE: 0.4, RING7: 0.45, CENTER: 0.1, PLAN: 0.5 };
+const castleSq = V.castle ? V.castle.map(([r, s]) => ix(r, s)) : null;
 // 将軍用: 王の縦筋（同じ区画の放射線）と大駒の通り道を評価する
 function lineSafety(b, c) {
   const k = kingOf(b, c); if (k < 0) return 0; const sg = c === 0 ? 1 : -1;
@@ -133,10 +140,16 @@ function lineSafety(b, c) {
 }
 function shogunBonus(b) {
   let sc = 0;
-  for (let c = 0; c < 2; c++) { const sg = c === 0 ? 1 : -1; sc += sg * lineSafety(b, c) }
+  for (let c = 0; c < 2; c++) {
+    const sg = c === 0 ? 1 : -1; sc += sg * lineSafety(b, c);
+    if (castleSq && b[castleSq[c]] * sg > 0 && typ(b[castleSq[c]]) === 8) sc += sg * SW.CASTLE;
+  }
   for (let i = 0; i < NB; i++) {
     const v = b[i]; if (!v) continue; const t = typ(v);
-    if ((t === 7 || t === 14) && (i === C || ri(i) === R - 1)) sc += (v > 0 ? 1 : -1) * 0.35
+    if (t === 7 || t === 14) {
+      if (i === C) sc += (v > 0 ? 1 : -1) * SW.CENTER;
+      else if (ri(i) === R - 1) sc += (v > 0 ? 1 : -1) * SW.RING7;
+    }
   }
   return sc;
 }
@@ -181,18 +194,23 @@ function shogun(st, ms) {
   let rm = ms.filter(m => m.f >= 0 || near(m.to, ke, 2) || near(m.to, ko, 2)); if (!rm.length) rm = ms;
   rm = rm.filter(m => !(m.f >= 0 && !m.p && [1, 6, 7].includes(typ(st.b[m.f])) && rm.some(x => x.f === m.f && x.to === m.to && x.p)));
   for (let i = rm.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [rm[i], rm[j]] = [rm[j], rm[i]] }
-  ord(st.b, rm); SH = 1; const t0 = Date.now(); let best = rm[0]; DEPTH = 0;
+  ord(st.b, rm); SH = 1; const t0 = Date.now(); let best = rm[0], bestSc = null, bestV = 0; DEPTH = 0;
   try {
     for (let d = 3; d <= 6; d++) {
       // 3手読みは必ず最後まで読み切る。4手目以降は持ち時間の範囲で深く読む
       if (d === 3) { DL = Infinity; LIMIT = 1500000 } else { DL = t0 + TB; LIMIT = Infinity }
       nodes = 0; let a = -1e6, bd = null; const sc = new Map();
       for (const m of rm) { const v = -nega(apply(st, m), d - 1, -1e6, -a, 1); sc.set(m, v); if (v > a || !bd) { a = v; bd = m } }
-      best = bd; DEPTH = d; rm.sort((x, y) => (sc.get(y) ?? -1e9) - (sc.get(x) ?? -1e9));
+      best = bd; bestSc = sc; bestV = a; DEPTH = d; rm.sort((x, y) => (sc.get(y) ?? -1e9) - (sc.get(x) ?? -1e9));
       if (a > 5e4 || Date.now() - t0 > TB * 0.4) break;
     }
   } catch (e) { if (e !== ABORT) throw e }
-  SH = 0; DL = Infinity; return best;
+  SH = 0; DL = Infinity;
+  // 囲いの手順：読み切った最善から SW.PLAN 点以内なら、そちらを指す（勝ち筋が見えているときは読みを優先）
+  if (V.plan && bestSc && bestV < 5e4) {
+    for (const p of V.plan(st, ms, E)) { const v = bestSc.get(p); if (v != null && v >= bestV - SW.PLAN) return p }
+  }
+  return best;
 }
 function think(st, lv) {
   const ms = legal(st); if (!ms.length) return null;

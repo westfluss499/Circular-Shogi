@@ -1,0 +1,4 @@
+g0 新が先手 → old (limit 100手 caps=8,10)
+g1 新が後手 → old (mate 75手 caps=7,5)
+g2 新が先手 → old (limit 100手 caps=2,4)
+g3 新が後手 → new (limit 100手 caps=6,12)

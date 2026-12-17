@@ -1,0 +1,4 @@
+g20 新が先手 → new (limit 100手 caps=17,6)
+g21 新が後手 → new (limit 100手 caps=12,14)
+g22 新が先手 → old (limit 100手 caps=1,2)
+g23 新が後手 → new (limit 100手 caps=5,7)

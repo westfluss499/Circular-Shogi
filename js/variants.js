@@ -38,6 +38,23 @@ const hishigata = {
     }
     return null;
   },
+  // 将軍の囲い（研究「将軍どうし210局」）。王を初期位置から外側へ1つ上げる「一段上がり」。
+  // [環, 区画]（0 始まり）。先手は 王4-1→5-24、後手は 王4-13→5-13。
+  king: [[3, 0], [3, 12]],
+  castle: [[4, 23], [4, 12]],
+  // 囲いへの手順の候補（読みで大きく損をしないときだけ指す）。
+  // 先手は 桂5-24→6-22 で場所を空けてから王を上げる（12手以内に指した局の先手勝率 54% / 指さないと 12%）。
+  // 後手は定跡の 飛5-13→7-13 で空いた 5-13 へ王を上げる（指した局の先手勝率 38% / 指さないと 65%）。
+  plan(st, ms, E) {
+    const c = st.turn, sg = c === 0 ? 1 : -1, b = st.b;
+    const [kr, ks] = this.king[c], [cr, cs] = this.castle[c];
+    const home = E.ix(kr, ks), cas = E.ix(cr, cs);
+    if (!(b[home] * sg > 0 && E.typ(b[home]) === 8)) return [];   // 王が初期位置を離れたら囲いの手順は終わり
+    const find = (f, t) => ms.filter(m => m.f === f && m.to === t && !m.p);
+    if (!b[cas]) return find(home, cas);           // 囲いのマスが空いていれば王を上げる
+    if (c === 0 && b[cas] === E.enc(1, 3, -1)) return find(cas, E.ix(5, 21));  // 先手：桂5-24→6-22
+    return [];
+  },
   view: {
     title: '円形将棋',
     subtitle: 'ひし形の陣で前後両方に構える、一周つながった将棋',

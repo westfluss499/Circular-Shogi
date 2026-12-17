@@ -117,14 +117,21 @@ function legal(st, noUchi) {
 }
 
 // ---- CPU ----
-let nodes = 0, LIMIT = 0, KW = 0, SH = 0, DEPTH = 0, DL = Infinity, TB = 2500; const ABORT = {};
-// 将軍の評価の重み（研究「将軍どうし210局」で見直した値）
-//  CASTLE: 王が囲いのマス（V.castle）にいる。一段上がりの囲いが勝ち負けを分けていた
-//  RING7 : 飛・龍が外周（環7）にいる。外周にいた側の勝率 61%
-//  CENTER: 飛・龍が中央にいる。中央は勝ち負けと関係なかった（49%）ので軽くした（旧 0.35）
+let nodes = 0, LIMIT = 0, KW = 0, SH = 0, DEPTH = 0, DL = Infinity, TB = 2500, ROOT = 0; const ABORT = {};
+// 将軍の評価の重み（研究「将軍どうし210局」と「新将軍どうし210局」で見直した値）
+//  CASTLE: 王が囲いのマス（V.castle）にいる。一段上がりの囲いが勝ち負けを分けていた（v1 0.4 → v2 0.6）
+//  KAWAY : 王が初期位置でも囲いのマスでもない。囲ったあと王を動かした回数が少ない側ほど勝っていた
+//          （先手の王の移動 0〜4回で先手勝率 71%、20回以上で 11%）
+//  RING7 : 飛・龍が外周（環7）にいる。外周にいた側の勝率 61% / 64%
+//  CENTER: 飛・龍が中央にいる。中央は勝ち負けと関係なかった（49% / 53%）ので軽くした（旧 0.35）
+//  DRAW  : 駒取り勝負で取った数が同じ局面を、将軍の側から見て減点する。新将軍どうしは引き分けが 35% あり、
+//          その多くが飛の交換だけ（1対1）で囲いにこもった局だった
 //  PLAN  : 囲いの手順（V.plan）を、読みの最善からこの点数差までなら優先して指す
-const SW = { CASTLE: 0.4, RING7: 0.45, CENTER: 0.1, PLAN: 0.5 };
+//  TRADE : 飛・龍を相手の飛・龍の利きへ動かして交換を持ちかける手は、ほかの手がこの点数差以内なら避ける。
+//          14手以内に飛を交換した局の先手勝率 46%、交換しなかった局は 80%（先に飛を打てる相手が環7を取る）
+const SW = { CASTLE: 0.6, KAWAY: 0.2, RING7: 0.45, CENTER: 0.1, DRAW: 0.3, PLAN: 0.5, TRADE: 0.6 };
 const castleSq = V.castle ? V.castle.map(([r, s]) => ix(r, s)) : null;
+const homeSq = V.king ? V.king.map(([r, s]) => ix(r, s)) : null;
 // 将軍用: 王の縦筋（同じ区画の放射線）と大駒の通り道を評価する
 function lineSafety(b, c) {
   const k = kingOf(b, c); if (k < 0) return 0; const sg = c === 0 ? 1 : -1;
@@ -142,7 +149,11 @@ function shogunBonus(b) {
   let sc = 0;
   for (let c = 0; c < 2; c++) {
     const sg = c === 0 ? 1 : -1; sc += sg * lineSafety(b, c);
-    if (castleSq && b[castleSq[c]] * sg > 0 && typ(b[castleSq[c]]) === 8) sc += sg * SW.CASTLE;
+    if (castleSq) {
+      const k = kingOf(b, c);
+      if (k === castleSq[c]) sc += sg * SW.CASTLE;
+      else if (k >= 0 && homeSq && k !== homeSq[c]) sc -= sg * SW.KAWAY;
+    }
   }
   for (let i = 0; i < NB; i++) {
     const v = b[i]; if (!v) continue; const t = typ(v);
@@ -158,7 +169,10 @@ function evaluate(st) {
   for (let i = 0; i < NB; i++) { const v = b[i]; if (v) sc += (v > 0 ? 1 : -1) * VAL[typ(v)] }
   for (let t = 1; t <= 7; t++) sc += (st.h[0][t] - st.h[1][t]) * VAL[t] * 1.1;
   sc += (st.k[0] - st.k[1]) * KW;
-  if (SH) sc += shogunBonus(b);
+  if (SH) {
+    sc += shogunBonus(b);
+    if (KW && st.k[0] === st.k[1]) sc -= (ROOT === 0 ? 1 : -1) * SW.DRAW;
+  }
   for (let c = 0; c < 2; c++) {
     const k = kingOf(b, c); if (k < 0) continue; const sg = c === 0 ? 1 : -1;
     for (let i = 0; i < NB; i++) { const v = b[i]; if (!v || i === k || !near(i, k, 2)) continue; sc += (v * sg > 0 ? 0.12 : -0.3) * sg }
@@ -188,8 +202,20 @@ function nega(st, dp, a, be, ply) {
   for (const m of ms) { const v = -nega(apply(st, m), dp - 1, -be, -a, ply + 1); if (v > best) best = v; if (v > a) a = v; if (a >= be) break }
   return best;
 }
+// 飛・龍を、駒を取らずに相手の飛・龍が利いているマスへ動かす手（交換の持ちかけ）
+function tradeOffer(st, m) {
+  if (m.f < 0 || st.b[m.to]) return false;
+  const t = typ(st.b[m.f]); if (t !== 7 && t !== 14) return false;
+  const n = apply(st, m), sg = st.turn === 0 ? -1 : 1; let hit = false;
+  for (let i = 0; i < NB && !hit; i++) {
+    const v = n.b[i]; if (v * sg <= 0) continue; const u = typ(v);
+    if (u === 7 || u === 14) targets(n.b, i, j => { if (j === m.to) hit = true });
+  }
+  return hit;
+}
 function shogun(st, ms) {
   const bk = V.book ? V.book(st, ms, E) : null; if (bk) return bk;
+  ROOT = st.turn;
   const ke = kingOf(st.b, 1 - st.turn), ko = kingOf(st.b, st.turn);
   let rm = ms.filter(m => m.f >= 0 || near(m.to, ke, 2) || near(m.to, ko, 2)); if (!rm.length) rm = ms;
   rm = rm.filter(m => !(m.f >= 0 && !m.p && [1, 6, 7].includes(typ(st.b[m.f])) && rm.some(x => x.f === m.f && x.to === m.to && x.p)));
@@ -205,12 +231,24 @@ function shogun(st, ms) {
       if (a > 5e4 || Date.now() - t0 > TB * 0.4) break;
     }
   } catch (e) { if (e !== ABORT) throw e }
-  SH = 0; DL = Infinity;
-  // 囲いの手順：読み切った最善から SW.PLAN 点以内なら、そちらを指す（勝ち筋が見えているときは読みを優先）
-  if (V.plan && bestSc && bestV < 5e4) {
-    for (const p of V.plan(st, ms, E)) { const v = bestSc.get(p); if (v != null && v >= bestV - SW.PLAN) return p }
+  // 最善以外の手の点は αβ の窓の端（上限）でしかないので、候補は窓をつけて3手で読み直し、
+  // 「最善から margin 点以内」が本当に言えるときだけ採る（⚠ 教訓：境界値をそのまま比べない）
+  const ok = (m, margin) => {
+    const thr = bestV - margin; DL = Infinity; LIMIT = 1500000; nodes = 0;
+    return -nega(apply(st, m), 2, -1e6, -thr, 1) >= thr;
+  };
+  let pick = best;
+  if (bestSc && bestV < 5e4 && bestV > -5e4) {
+    let done = false;
+    // 囲いの手順：最善から SW.PLAN 点以内なら、そちらを指す（勝ち筋・負け筋が見えているときは読みを優先）
+    if (V.plan) for (const p of V.plan(st, ms, E)) { if (p !== best && ok(p, SW.PLAN)) { pick = p; done = true; break } else if (p === best) { done = true; break } }
+    // 飛の交換を避ける：最善が交換の持ちかけなら、交換にならない手を上から5つまで試す
+    if (!done && tradeOffer(st, best)) {
+      for (const m of rm.filter(m => m !== best && !tradeOffer(st, m)).slice(0, 5)) if (ok(m, SW.TRADE)) { pick = m; break }
+    }
   }
-  return best;
+  SH = 0; DL = Infinity;
+  return pick;
 }
 function think(st, lv) {
   const ms = legal(st); if (!ms.length) return null;
